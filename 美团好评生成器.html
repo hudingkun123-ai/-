@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>美团好评生成器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #ff6b35 0%, #ffc107 100%);
+            min-height: 100vh;
+            padding: 16px;
+            padding-bottom: 40px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            color: white;
+            padding: 24px 0 20px;
+        }
+        .header h1 {
+            font-size: 26px;
+            margin-bottom: 6px;
+            font-weight: 700;
+        }
+        .header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 18px;
+            margin-bottom: 14px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 14px;
+        }
+        .form-group:last-child {
+            margin-bottom: 0;
+        }
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 7px;
+            font-weight: 500;
+        }
+        .form-group select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid #f0f0f0;
+            border-radius: 10px;
+            font-size: 16px;
+            background: #fafafa;
+            color: #333;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23999' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 36px;
+        }
+        .form-group select:focus {
+            outline: none;
+            border-color: #ff6b35;
+            background-color: white;
+        }
+        .btn-generate {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #ff6b35, #ff8c42);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+            margin-top: 6px;
+        }
+        .btn-generate:active {
+            transform: scale(0.98);
+            opacity: 0.9;
+        }
+        .review-item {
+            background: #fff8f5;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 10px;
+            border-left: 3px solid #ff6b35;
+            position: relative;
+        }
+        .review-item .review-id {
+            font-size: 12px;
+            color: #ff6b35;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        .review-item .review-content {
+            font-size: 14px;
+            color: #333;
+            line-height: 1.65;
+        }
+        .review-item .review-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+        }
+        .review-item .word-count {
+            font-size: 12px;
+            color: #999;
+        }
+        .btn-copy {
+            padding: 5px 12px;
+            background: #ff6b35;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .btn-copy.copied {
+            background: #4caf50;
+        }
+        .section-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 18px;
+            background: #ff6b35;
+            border-radius: 2px;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 30px 20px;
+            color: #bbb;
+            font-size: 14px;
+        }
+        .empty-state .emoji {
+            font-size: 40px;
+            margin-bottom: 10px;
+        }
+        .toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.75);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 9999;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        .toast.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🍖 美团好评生成器</h1>
+            <p>模拟真实顾客评价 · 热情走心风</p>
+        </div>
+        
+        <div class="card">
+            <div class="section-title">生成设置</div>
+            <div class="form-group">
+                <label>店铺品类</label>
+                <select id="category">
+                    <option value="general">通用餐饮</option>
+                    <option value="bbq" selected>烧烤/烤串</option>
+                    <option value="hotpot">火锅</option>
+                    <option value="drink">奶茶/饮品</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>评价风格</label>
+                <select id="style">
+                    <option value="passionate" selected>热情走心（推荐）</option>
+                    <option value="natural">真实自然</option>
+                    <option value="simple">简洁明了</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>生成数量</label>
+                <select id="count">
+                    <option value="3">3 条</option>
+                    <option value="5" selected>5 条</option>
+                    <option value="10">10 条</option>
+                    <option value="20">20 条</option>
+                </select>
+            </div>
+            <button class="btn-generate" onclick="generateReviews()">✨ 一键生成好评</button>
+        </div>
+        
+        <div class="card" id="result-card">
+            <div class="section-title">生成结果</div>
+            <div id="reviews-container">
+                <div class="empty-state">
+                    <div class="emoji">👆</div>
+                    <div>点击上方按钮生成好评</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="toast" id="toast">已复制到剪贴板</div>
+    
+    <script>
+        // ========== 好评模板库 ==========
+        
+        const OPENINGS = [
+            "终于来打卡这家店了！",
+            "被朋友安利了好久，今天终于来拔草了~",
+            "刷到好多次了，今天特意过来尝尝！",
+            "路过N次，今天终于有机会进来试试！",
+            "朋友强烈推荐的，果然没让我失望！",
+            "在美团上看到的，评价都不错，来试试水~",
+            "周末和朋友出来玩，搜到这家就来了！",
+            "这家店收藏好久了，今天终于安排上了！",
+            "听同事说这家很好吃，下班就过来了！",
+            "无意间发现的宝藏小店，太惊喜了！",
+            "第二次来啦，还是一如既往的好吃！",
+            "老顾客了，每次来都有新惊喜~",
+            "这家真的是我私藏已久的宝藏店铺！",
+            "跟对象约会选的这家，体验满分！",
+            "带家人一起来的，大家都很满意！",
+        ];
+        
+        const ENVIRONMENT = [
+            "店面不大但很干净，装修很有格调，氛围感拉满！",
+            "环境超级好，很适合拍照打卡，出片率超高~",
+            "店里收拾得干干净净的，坐着就很舒服。",
+            "装修风格我好喜欢，很有特色，看得出老板很用心。",
+            "虽然是小店，但环境一点都不含糊，很温馨。",
+            "座位很宽敞，不会觉得拥挤，用餐体验很棒。",
+            "店里播放的音乐好好听，吃饭的时候心情都变好了~",
+            "卫生状况很OK，餐具都是消过毒的，吃得放心。",
+            "门口就有停车位，很方便，不用到处找车位。",
+            "服务员态度超级好，很热情，有求必应！",
+            "服务真的没话说，小哥小姐姐都很nice~",
+            "上菜速度很快，不用等太久，这点太赞了！",
+            "老板人超好，还送了小份凉菜，太贴心了！",
+            "服务员会主动帮忙加水，服务很周到。",
+            "可以扫码点餐，很方便，适合社恐哈哈。",
+        ];
+        
+        const TASTE_GENERAL = [
+            "味道真的绝了！吃到第一口就惊艳到了！",
+            "口味超赞，完全是我的菜，太合我胃口了！",
+            "食材很新鲜，吃得出来品质很好，不是那种冻货。",
+            "分量超级足，我们两个人都吃撑了，性价比太高了！",
+            "每道菜都很好吃，盲点不踩雷，闭眼点就行！",
+            "味道很正宗，跟我在外地吃的一模一样，太怀念了！",
+            "摆盘也太好看了吧，舍不得下嘴哈哈~",
+            "口感超级好，外酥里嫩的，太绝了！",
+            "味道刚刚好，不会太咸也不会太淡，火候掌握得很棒。",
+            "真材实料，吃得出来老板用料很实在。",
+            "口味很独特，别的地方吃不到这个味道，爱了爱了！",
+            "连配菜都很好吃，太惊喜了！",
+            "越吃越香，根本停不下来，太满足了！",
+            "味道很地道，是那种老味道的感觉，很怀念。",
+            "第一次吃这种口味，意外的好吃，打开了新世界的大门！",
+        ];
+        
+        const TASTE_BBQ = [
+            "烤肉串太香了！外焦里嫩，咬一口还爆汁！",
+            "烤得刚刚好，不会太老也不会太生，手艺绝了！",
+            "羊肉串超级嫩，一点膻味都没有，太好吃了！",
+            "烤茄子超级入味，蒜蓉很香，强烈推荐！",
+            "烤五花肉肥而不腻，太绝了，我一个人能吃十串！",
+            "烤鸡翅外酥里嫩，腌制得很入味，必点！",
+            "烤生蚝超级新鲜，个头也大，太满足了！",
+            "烤韭菜很香很嫩，火候掌握得刚刚好。",
+            "烤馒头片脆脆的，刷的酱超级好吃，爱了！",
+            "烤金针菇太入味了，麻辣鲜香，越嚼越香！",
+        ];
+        
+        const TASTE_HOTPOT = [
+            "锅底超级香，煮开了整个屋子都是香味！",
+            "火锅底料味道很正宗，麻辣鲜香，越煮越有味儿~",
+            "肥牛卷超级嫩，涮几秒就可以吃了，口感绝了！",
+            "毛肚超级脆，七上八下之后口感刚刚好！",
+            "虾滑超级Q弹，能吃到大颗粒的虾肉，太实在了！",
+            "鸭肠很新鲜，脆爽可口，必点！",
+            "菜品都很新鲜，摆盘也好看，太有食欲了！",
+            "蘸料台超级丰富，想怎么调就怎么调，太棒了！",
+        ];
+        
+        const TASTE_DRINK = [
+            "奶茶太好喝了！茶香味很浓，不会太甜太腻~",
+            "料超级足，每一口都能吃到料，太满足了！",
+            "甜度刚刚好，不会齁甜，喝着很清爽。",
+            "水果茶超级好喝，都是新鲜水果，不是那种果酱兑的。",
+            "奶盖超级绵密，太绝了，每次来都要点！",
+            "冰沙超级细腻，口感很好，夏天喝太爽了！",
+            "包装也太好看了吧，拿在手里回头率超高~",
+            "分量超级足，一大杯够喝一下午了，性价比很高！",
+        ];
+        
+        const ENDINGS = [
+            "强烈推荐给大家！一定要来试试！",
+            "已经安利给身边的朋友了，下次还会再来！",
+            "五星好评！必须给满分，太满意了！",
+            "下次还会再来的，已经列入我的常吃清单了~",
+            "真的是宝藏店铺，大家快冲！",
+            "性价比超高，这个价格能吃到这种品质，太值了！",
+            "以后就认准这家了，绝对不踩雷！",
+            "真心推荐给大家，不好吃你来找我哈哈~",
+            "吃完还想再来一顿，太上头了！",
+            "今天吃得超级满足，开心！",
+            "这家店必须火！老板一定要一直开下去！",
+            "体验感满分，从环境到味道都没的说，强烈推荐！",
+            "朋友都说好吃，下次聚会还选这里！",
+            "真的太惊喜了，没想到这么好吃，必须五星好评！",
+            "来了绝对不会后悔的一家店，冲就对了！",
+        ];
+        
+        const DETAILS = [
+            "人均才几十块，真的太划算了！",
+            "我们点了满满一桌子，才花了一百多，性价比绝了。",
+            "团购的套餐，分量很足，两个人吃不完，太值了。",
+            "美团上买的券，很划算，而且没有因为团购就区别对待。",
+            "店里的免费小零食好好吃，等餐的时候吃了好多哈哈。",
+            "卫生间很干净，细节做得很到位。",
+            "空调温度刚刚好，不会太冷也不会太热。",
+            "可以加菜，加菜速度也很快，不会等很久。",
+            "老板记得老顾客的口味，太暖心了！",
+            "打包盒质量很好，不会漏汤，细节满分。",
+            "等位的时候有免费的茶水和小吃，很贴心。",
+            "可以线上取号，不用在店里等太久，太方便了。",
+        ];
+        
+        // ========== 生成逻辑 ==========
+        
+        function randomChoice(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+        
+        function randomChoiceExclude(arr, used) {
+            const available = arr.filter(item => !used.has(item));
+            if (available.length === 0) return null;
+            return randomChoice(available);
+        }
+        
+        function getTasteList(category) {
+            let list = [...TASTE_GENERAL];
+            if (category === 'bbq') list = list.concat(TASTE_BBQ);
+            else if (category === 'hotpot') list = list.concat(TASTE_HOTPOT);
+            else if (category === 'drink') list = list.concat(TASTE_DRINK);
+            return list;
+        }
+        
+        function generateReview(style, category) {
+            const tasteList = getTasteList(category);
+            const used = new Set();
+            const parts = [];
+            
+            if (style === 'simple') {
+                // 简洁版
+                parts.push(randomChoice(OPENINGS));
+                parts.push(randomChoice(tasteList));
+                parts.push(randomChoice(ENDINGS));
+            } else if (style === 'natural') {
+                // 真实自然版
+                if (Math.random() > 0.3) {
+                    const item = randomChoiceExclude(OPENINGS, used);
+                    if (item) { parts.push(item); used.add(item); }
+                }
+                
+                if (Math.random() > 0.4) {
+                    const item = randomChoiceExclude(ENVIRONMENT, used);
+                    if (item) { parts.push(item); used.add(item); }
+                }
+                
+                // 口味 1-2个
+                const item1 = randomChoiceExclude(tasteList, used);
+                if (item1) { parts.push(item1); used.add(item1); }
+                
+                if (Math.random() > 0.5) {
+                    const item2 = randomChoiceExclude(tasteList, used);
+                    if (item2) { parts.push(item2); used.add(item2); }
+                }
+                
+                if (Math.random() > 0.5) {
+                    const item = randomChoiceExclude(DETAILS, used);
+                    if (item) { parts.push(item); used.add(item); }
+                }
+                
+                if (Math.random() > 0.2) {
+                    const item = randomChoiceExclude(ENDINGS, used);
+                    if (item) { parts.push(item); used.add(item); }
+                }
+            } else {
+                // 热情走心版
+                const opening = randomChoice(OPENINGS);
+                parts.push(opening);
+                used.add(opening);
+                
+                const env = randomChoice(ENVIRONMENT);
+                parts.push(env);
+                used.add(env);
+                
+                // 口味 2-3个
+                const taste1 = randomChoiceExclude(tasteList, used);
+                if (taste1) { parts.push(taste1); used.add(taste1); }
+                
+                const taste2 = randomChoiceExclude(tasteList, used);
+                if (taste2) { parts.push(taste2); used.add(taste2); }
+                
+                if (Math.random() > 0.4) {
+                    const taste3 = randomChoiceExclude(tasteList, used);
+                    if (taste3) { parts.push(taste3); used.add(taste3); }
+                }
+                
+                // 小细节
+                if (Math.random() > 0.3) {
+                    const detail = randomChoiceExclude(DETAILS, used);
+                    if (detail) { parts.push(detail); used.add(detail); }
+                }
+                
+                // 结尾
+                const ending = randomChoiceExclude(ENDINGS, used);
+                if (ending) { parts.push(ending); used.add(ending); }
+            }
+            
+            return parts.join('');
+        }
+        
+        function generateBatch(count, style, category) {
+            const reviews = [];
+            for (let i = 0; i < count; i++) {
+                const content = generateReview(style, category);
+                reviews.push({
+                    id: i + 1,
+                    content: content,
+                    wordCount: content.length
+                });
+            }
+            return reviews;
+        }
+        
+        // ========== UI 交互 ==========
+        
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 1500);
+        }
+        
+        function generateReviews() {
+            const category = document.getElementById('category').value;
+            const style = document.getElementById('style').value;
+            const count = parseInt(document.getElementById('count').value);
+            
+            const reviews = generateBatch(count, style, category);
+            renderReviews(reviews);
+            
+            // 滚动到结果区
+            setTimeout(() => {
+                document.getElementById('result-card').scrollIntoView({ 
+                    behavior: 'smooth', 
+                    block: 'start' 
+                });
+            }, 100);
+        }
+        
+        function renderReviews(reviews) {
+            const container = document.getElementById('reviews-container');
+            container.innerHTML = '';
+            
+            reviews.forEach((review, index) => {
+                const div = document.createElement('div');
+                div.className = 'review-item';
+                div.innerHTML = `
+                    <div class="review-id">第 ${review.id} 条</div>
+                    <div class="review-content">${review.content}</div>
+                    <div class="review-footer">
+                        <span class="word-count">${review.wordCount} 字</span>
+                        <button class="btn-copy" onclick="copyReview(${index})">复制</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+            
+            // 存储reviews供复制用
+            window._currentReviews = reviews;
+        }
+        
+        function copyReview(index) {
+            const reviews = window._currentReviews || [];
+            if (!reviews[index]) return;
+            
+            const text = reviews[index].content;
+            
+            // 尝试使用现代API
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast('已复制到剪贴板 ✓');
+                    updateCopyButton(index, true);
+                }).catch(() => {
+                    fallbackCopy(text, index);
+                });
+            } else {
+                fallbackCopy(text, index);
+            }
+        }
+        
+        function fallbackCopy(text, index) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('已复制到剪贴板 ✓');
+                updateCopyButton(index, true);
+            } catch (e) {
+                showToast('复制失败，请手动复制');
+            }
+            document.body.removeChild(textarea);
+        }
+        
+        function updateCopyButton(index, copied) {
+            const buttons = document.querySelectorAll('.btn-copy');
+            if (buttons[index]) {
+                const btn = buttons[index];
+                if (copied) {
+                    btn.textContent = '已复制';
+                    btn.classList.add('copied');
+                    setTimeout(() => {
+                        btn.textContent = '复制';
+                        btn.classList.remove('copied');
+                    }, 2000);
+                }
+            }
+        }
+        
+        // 页面加载完成后自动生成一批
+        window.addEventListener('load', () => {
+            // 自动生成3条示例
+            // generateReviews();
+        });
+    </script>
+</body>
+</html>
